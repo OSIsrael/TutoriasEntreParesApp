@@ -46,7 +46,6 @@ export class HorariosPage implements OnInit {
   modalidadElegida: string = '';       
   opcionesModalidad: string[] = [];    
 
-  // 🌟 VARIABLES BLOQUEO DE DOBLE CLIC Y FECHAS EXACTAS
   enviandoReserva: boolean = false;
   fechaExactaTutoria: string = new Date().toISOString();
   fechaMinima: string = new Date().toISOString(); 
@@ -138,7 +137,6 @@ export class HorariosPage implements OnInit {
     this.nombreUsuario = localStorage.getItem('nombre') || '';
   }
 
-  // 🌟 FUNCIÓN QUE BLOQUEA EL CALENDARIO SEGÚN EL DÍA ELEGIDO
   calcularFechasPermitidas(diaSemanaTexto: string) {
     const diasSemanaMapa: { [key: string]: number } = {
       'domingo': 0, 'lunes': 1, 'martes': 2, 'miercoles': 3, 'jueves': 4, 'viernes': 5, 'sabado': 6
@@ -148,11 +146,10 @@ export class HorariosPage implements OnInit {
 
     return (dateString: string) => {
       const date = new Date(dateString);
-      return date.getUTCDay() === diaObjetivo; // Valida que solo se escoja ese día de la semana
+      return date.getUTCDay() === diaObjetivo;
     };
   }
-
-  async ionViewWillEnter() {
+async ionViewWillEnter() {
     const correo = localStorage.getItem('correo') || '';
     const rolActual = (localStorage.getItem('rol') || '').toUpperCase();
     this.rolUsuario = rolActual; 
@@ -168,16 +165,25 @@ export class HorariosPage implements OnInit {
 
     if (correo) {
       try {
-        const qUsuario = query(collection(this.firestore, 'Estudiantes'), where('correo', '==', correo));
+        let coleccionCheck = 'Estudiantes';
+        if (this.rolUsuario === 'TUTOR') coleccionCheck = 'Tutores';
+        if (this.rolUsuario === 'ADMIN' || this.rolUsuario === 'COORDINADOR') coleccionCheck = 'Administradores';
+
+        const qUsuario = query(collection(this.firestore, coleccionCheck), where('correo', '==', correo));
         const snapUsuario = await getDocs(qUsuario);
         if (!snapUsuario.empty) {
           const datosUsr = snapUsuario.docs[0].data();
           this.usuarioDocId = snapUsuario.docs[0].id; 
-          this.datosEstudianteActual=datosUsr;  
-          if (datosUsr['ultimo_periodo_activo'] !== this.periodoApp) {
-            this.mostrarModalRenovacionEstudiante = true;
-          } else if (!datosUsr['terminos_aceptados']) {
+          this.datosEstudianteActual = datosUsr;  
+          
+          // 🌟 SOLUCIÓN: FIREBASE ES LA ÚNICA AUTORIDAD
+          // Si Firebase dice que es false o no existe, mostramos el modal obligatoriamente.
+           if (datosUsr['terminos_aceptados'] === false || datosUsr['terminos_aceptados'] === undefined || datosUsr['terminos_aceptados'] === null) {
             this.mostrarModalTerminos = true;
+          }
+          // 🌟 PRIORIDAD 2: RENOVACIÓN DE CICLO
+          else if (datosUsr['ultimo_periodo_activo'] !== this.periodoApp) {
+            this.mostrarModalRenovacionEstudiante = true;
           }
         }
       } catch (e) {
@@ -262,14 +268,9 @@ export class HorariosPage implements OnInit {
     }
     
     await this.verificarEvaluacionesPendientes();
-    
-    // 🌟 ENVIAMOS LA SEDE DEL ESTUDIANTE A DATABASE.TS PARA FILTRAR
     this.docentesExcel = await this.dbService.obtenerDocentesDesdeExcel(this.sedeUsuario);
   }
 
-  // ==========================================
-  // 🌟 MÉTODOS PARA MENÚS DE CABECERA
-  // ==========================================
   async cargarPermisosPaneles(correo: string) {
     this.tienePanelTutor = false;
     this.tienePanelAdmin = false;
@@ -437,8 +438,6 @@ export class HorariosPage implements OnInit {
     this.modalidadElegida = '';
     this.opcionesModalidad = [];
     this.fechaExactaTutoria = new Date().toISOString(); 
-
-    // 🌟 APLICAMOS RESTRICCIÓN DE FECHAS AL CALENDARIO
     this.fechasPermitidasNormal = this.calcularFechasPermitidas(dia);
 
     this.reservaActual = { 
@@ -457,9 +456,7 @@ export class HorariosPage implements OnInit {
   actualizarOpcionesModalidad() {
     this.modalidadElegida = '';
     this.opcionesModalidad = [];
-
     if (!this.horaSeleccionada || !this.reservaActual) return;
-
     const esOtraSede = this.reservaActual.tutorSede !== this.sedeUsuario;
 
     if (this.horaSeleccionada.includes('(P/V)')) {
@@ -490,7 +487,7 @@ export class HorariosPage implements OnInit {
     this.opcionesModalidad = [];
   }
 
-  async confirmarReserva() {
+async confirmarReserva() {
     if (this.enviandoReserva) return; 
     if (!this.reservaActual) return;
     if (!this.horaSeleccionada) { this.mostrarAviso('Por favor, selecciona una hora específica para la tutoría.', 'advertencia'); return; }
@@ -501,52 +498,94 @@ export class HorariosPage implements OnInit {
     this.enviandoReserva = true; 
 
     try {
-      const horaLimpia = this.horaSeleccionada.split('(')[0].trim();
-      const fechaCorta = this.fechaExactaTutoria.split('T')[0]; 
+      // 1. LIMPIEZA DE FECHA Y HORA (Evitando errores si vienen vacíos)
+      const horaLimpia = this.horaSeleccionada ? String(this.horaSeleccionada).split('(')[0].trim() : 'Hora no definida';
+      const fechaCorta = this.fechaExactaTutoria ? String(this.fechaExactaTutoria).split('T')[0] : new Date().toISOString().split('T')[0]; 
+      const materiaSegura = this.reservaActual.materia || 'MATERIA';
 
+      // 2. RECUPERACIÓN SEGURA DE DATOS LOCALES (Garantizando strings)
+      const celularEst = String(localStorage.getItem('celular') || '0999999999');
+      const codPaisEst = String(localStorage.getItem('codigo_pais') || '+593');
+
+      // 3. CONSTRUCCIÓN DEL OBJETO DE RESERVA (Sin nulos ni undefined)
       const datosReserva = {
-        correoEstudiante: this.correoUsuario,
-        nombreEstudiante: this.nombreUsuario,
-        celularEstudiante: localStorage.getItem('celular') || 'No registrado',
-        codigoPaisEstudiante: localStorage.getItem('codigo_pais') || '+593', 
-        correoTutor: this.reservaActual.correoTutor,
-        nombreTutor: this.reservaActual.tutorNombre,
-        celularTutor: this.reservaActual.celularTutor || 'No registrado',
-        codigoPaisTutor: this.reservaActual.codigoPaisTutor || '+593', 
-        materia: this.reservaActual.materia,
-        dia_elegido: this.reservaActual.dia,
-        hora_elegida: horaLimpia, 
-        fecha_exacta: fechaCorta, 
-        modalidad: this.modalidadElegida, 
-        sedeTutor: this.reservaActual.tutorSede, 
-        codigo: this.dbService.generarCodigoTutoria(this.reservaActual.materia),
-        tipo_derivacion: this.tipoDerivacion || this.reservaActual.tipo_derivacion || 'DECISIÓN PROPIA',
-        docente: this.docenteBuscado || this.reservaActual.docente || 'No especificado'
+        correoEstudiante: String(this.correoUsuario || ''),
+        nombreEstudiante: String(this.nombreUsuario || 'Estudiante'),
+        celularEstudiante: celularEst,
+        codigoPaisEstudiante: codPaisEst, 
+        correoTutor: String(this.reservaActual.correoTutor || ''),
+        nombreTutor: String(this.reservaActual.tutorNombre || ''),
+        celularTutor: String(this.reservaActual.celularTutor || '0999999999'),
+        codigoPaisTutor: String(this.reservaActual.codigoPaisTutor || '+593'), 
+        materia: String(materiaSegura),
+        dia_elegido: String(this.reservaActual.dia || ''),
+        hora_elegida: String(horaLimpia), 
+        fecha_exacta: String(fechaCorta), 
+        modalidad: String(this.modalidadElegida || 'VIRTUAL'), 
+        sedeTutor: String(this.reservaActual.tutorSede || 'NO DEFINIDA'), 
+        codigo: String(this.dbService.generarCodigoTutoria(materiaSegura) || 'COD-000'),
+        tipo_derivacion: String(this.tipoDerivacion || this.reservaActual.tipo_derivacion || 'DECISIÓN PROPIA'),
+        docente: String(this.docenteBuscado || this.reservaActual.docente || 'No especificado')
       };
       
+      // 4. GUARDADO EN FIREBASE
       await this.dbService.agendarTutoria(datosReserva);
 
+      // 5. NOTIFICACIÓN INTERNA (Opcional, no bloquea el flujo si falla)
       try {
         if (this.dbService.crearNotificacion) {
           await this.dbService.crearNotificacion({
             titulo: 'Nueva Solicitud de Tutoría',
-            mensaje: `${this.nombreUsuario} ha solicitado una clase ${this.modalidadElegida} de ${this.reservaActual.materia} el ${fechaCorta} a las ${horaLimpia}.`, 
+            mensaje: `${datosReserva.nombreEstudiante} ha solicitado una clase ${datosReserva.modalidad} de ${datosReserva.materia} el ${datosReserva.fecha_exacta} a las ${datosReserva.hora_elegida}.`, 
             tipo: 'TUTORIA',
-            correo_destino: this.reservaActual.correoTutor,
+            correo_destino: datosReserva.correoTutor,
             sede_destino: 'GLOBAL',
             rol_destino: 'TUTOR' 
           });
         }
-      } catch (notiError) {}
+      } catch (notiError) {
+        console.warn("Aviso interno: Falló la notificación en Firebase, pero la reserva es válida.");
+      }
 
+      // 6. MENSAJE DE ÉXITO EN PANTALLA
       this.cerrarConfirmacion();
-      this.mostrarAviso('¡Tutoría agendada con éxito! Revisa la pestaña de Mis Tutorías.','exito');
+      this.mostrarAviso('¡Tutoría agendada con éxito! Redirigiendo a WhatsApp...','exito');
       
+      // 7. 🌟 LÓGICA DE APERTURA DE WHATSAPP MEJORADA
+      // Extraemos solo los números del tutor
+      let celularLimpio = datosReserva.celularTutor.replace(/\D/g, '');
+      let codigoPaisLimpio = datosReserva.codigoPaisTutor.replace(/\D/g, '');
+      
+      // Si el código de país se guardó vacío, asumimos Ecuador
+      if (!codigoPaisLimpio) {
+        codigoPaisLimpio = '593';
+      }
+
+      // Si el celular del tutor empieza con 0 (ej: 098...), se lo quitamos para no duplicarlo con el +593
+      if (celularLimpio.startsWith('0')) {
+        celularLimpio = celularLimpio.substring(1);
+      }
+      
+      const numeroFinal = `${codigoPaisLimpio}${celularLimpio}`;
+      const mensajeWhatsApp = `Hola ${datosReserva.nombreTutor}, soy ${datosReserva.nombreEstudiante}. Acabo de agendar una tutoría de ${datosReserva.materia} contigo para el día ${datosReserva.dia_elegido}, ${datosReserva.fecha_exacta} a las ${datosReserva.hora_elegida} (${datosReserva.modalidad}). ¡Te escribo para confirmar!`;
+      
+      const textoCodificado = encodeURIComponent(mensajeWhatsApp);
+      
+      // Intentamos abrir WhatsApp (usamos setTimeout para que el usuario vea el mensaje de éxito verde antes de salir de la app)
+      setTimeout(() => {
+        if (numeroFinal.length > 5) {
+          window.open(`https://wa.me/${numeroFinal}?text=${textoCodificado}`, '_system');
+        }
+      }, 1500);
+
+      // Limpieza final de variables
       this.tipoDerivacion = '';
       this.docenteBuscado = '';
       this.docentesFiltrados = [];
+
     } catch (error) {
-      this.mostrarAviso('Hubo un problema al enviar tu solicitud.','error');
+      console.error('❌ ERROR DETALLADO AL AGENDAR:', error);
+      this.mostrarAviso('Hubo un problema al guardar tu reserva en la base de datos.', 'error');
     } finally {
       this.enviandoReserva = false; 
     }
@@ -563,7 +602,7 @@ export class HorariosPage implements OnInit {
     const nombre = localStorage.getItem('nombre');
     const cedula = localStorage.getItem('cedula');
     if(!nombre || !cedula) return;
-    const miInfo = `${nombre} - ${cedula}`;
+    const miInfo = `${nombre}\n${cedula}`;
 
     try {
       const q = query(collection(this.firestore, 'Asistencias'), where('estudiante_info', '==', miInfo));
@@ -610,20 +649,40 @@ export class HorariosPage implements OnInit {
       this.enviandoEvaluacion = false;
     }
   }
-
-  async aceptarTerminos() {
+async aceptarTerminos() {
     if (!this.aceptaTerminosCheckbox) return;
     this.guardandoTerminos = true;
+
     try {
-      await updateDoc(doc(this.firestore, 'Estudiantes', this.usuarioDocId), { terminos_aceptados: true });
-      this.mostrarModalTerminos = false;
+      const correo = localStorage.getItem('correo') || '';
+      let coleccionActual = 'Estudiantes';
+      if (this.rolUsuario === 'TUTOR') coleccionActual = 'Tutores';
+      if (this.rolUsuario === 'ADMIN' || this.rolUsuario === 'COORDINADOR') coleccionActual = 'Administradores';
+
+      // 🌟 USA ESTRICTAMENTE el ID que capturó el ionViewWillEnter
+      const documentoId = this.usuarioDocId;
+
+      if (documentoId) {
+        await updateDoc(doc(this.firestore, coleccionActual, documentoId), { 
+          terminos_aceptados: true 
+        });
+        console.log("Términos actualizados con éxito en el documento ID:", documentoId);
+      } else {
+        console.error("¡CUIDADO! No se encontró el ID del documento en el ionViewWillEnter");
+      }
+
+      localStorage.setItem('terminos_aceptados', 'true');
+
     } catch (error) {
-      this.mostrarAviso("Hubo un problema de conexión. Inténtalo de nuevo.",'info');
+      console.error("Error al guardar términos en Firebase:", error);
     } finally {
+      this.mostrarModalTerminos = false;
       this.guardandoTerminos = false;
+      
+      // Forzamos recarga limpia para aplicar los cambios en caliente
+      window.location.reload();
     }
   }
-
   async confirmarRenovacionEstudiante() {
     try {
       await updateDoc(doc(this.firestore, 'Estudiantes', this.usuarioDocId), {
@@ -720,7 +779,6 @@ export class HorariosPage implements OnInit {
     if (this.cdr) this.cdr.detectChanges(); 
   }
 
-  // 🌟 SE ACTIVA AL SELECCIONAR EL DÍA EN EL MATCH
   alSeleccionarDiaMatch() {
     if (this.diaInteligente) {
       this.fechasPermitidasMatch = this.calcularFechasPermitidas(this.diaInteligente);

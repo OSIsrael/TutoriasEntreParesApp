@@ -2,7 +2,7 @@ export const environment = {
   production: true,
   firebaseConfig: {
     apiKey: "AIzaSyAvnBpTmxMWKb8jiaT39_VlFfV5Jl4KtRk",
-    authDomain: "gietaes-sandbox.firebaseapp.com",
+    authDomain: "tutorias-entre-pares.web.app",
     projectId: "gietaes-sandbox",
     storageBucket: "gietaes-sandbox.firebasestorage.app",
     messagingSenderId: "1078259011145",

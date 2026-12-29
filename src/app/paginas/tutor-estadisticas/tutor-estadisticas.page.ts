@@ -6,7 +6,7 @@ import {
   IonContent, IonHeader, IonToolbar, IonIcon, IonButton, IonButtons,
   NavController, IonGrid, IonRow, IonCol, IonSelect, IonSelectOption,
   IonSpinner, ToastController, AlertController,
-  IonSegment, IonSegmentButton, IonLabel, IonPopover, IonList, IonItem 
+  IonSegment, IonSegmentButton, IonLabel, IonPopover, IonList, IonItem ,IonModal
 } from '@ionic/angular/standalone';
 import { addIcons } from 'ionicons';
 import { 
@@ -28,7 +28,7 @@ import Chart from 'chart.js/auto';
     IonContent, IonHeader, IonToolbar, CommonModule, FormsModule,
     IonButtons, IonButton, IonIcon, IonGrid, IonRow, IonCol,
     IonSelect, IonSelectOption, IonSpinner,
-    IonSegment, IonSegmentButton, IonLabel, IonPopover, IonList, IonItem
+    IonSegment, IonSegmentButton, IonLabel, IonPopover, IonList, IonItem,IonModal
   ]
 })
 export class TutorEstadisticasPage implements OnInit {

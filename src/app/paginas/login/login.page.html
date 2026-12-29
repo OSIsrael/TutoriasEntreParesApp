@@ -67,11 +67,23 @@
               <ion-select-option value="GUAYAQUIL">Guayaquil</ion-select-option>
             </ion-select>
 
-            <!-- NOMBRES COMPLETOS -->
-            <ion-input class="input-moderno mt-3" type="text" label="Nombres Completos Ej. ('JUAN DIEGO PEREZ LOPEZ')" labelPlacement="stacked" fill="outline" [(ngModel)]="nombreCompleto"></ion-input>
-            <div *ngIf="estadoNombre" class="mensaje-validacion" [ngClass]="estadoNombre.color">
-              <ion-icon [name]="estadoNombre.color === 'exito' ? 'checkmark-circle-outline' : 'warning-outline'"></ion-icon>
-              <span>{{ estadoNombre.texto }}</span>
+            <!-- 🌟 NOMBRES Y APELLIDOS SEPARADOS CON AUTO-MAYÚSCULAS -->
+            <div class="grid-2-columnas mt-3">
+              <div>
+                <ion-input class="input-moderno" type="text" label="Nombres" labelPlacement="stacked" fill="outline" [(ngModel)]="nombres" (ionInput)="forzarMayusculas('nombres')"></ion-input>
+                <div *ngIf="estadoNombres" class="mensaje-validacion" [ngClass]="estadoNombres.color">
+                  <ion-icon [name]="estadoNombres.color === 'exito' ? 'checkmark-circle-outline' : 'warning-outline'"></ion-icon>
+                  <span>{{ estadoNombres.texto }}</span>
+                </div>
+              </div>
+
+              <div>
+                <ion-input class="input-moderno" type="text" label="Apellidos" labelPlacement="stacked" fill="outline" [(ngModel)]="apellidos" (ionInput)="forzarMayusculas('apellidos')"></ion-input>
+                <div *ngIf="estadoApellidos" class="mensaje-validacion" [ngClass]="estadoApellidos.color">
+                  <ion-icon [name]="estadoApellidos.color === 'exito' ? 'checkmark-circle-outline' : 'warning-outline'"></ion-icon>
+                  <span>{{ estadoApellidos.texto }}</span>
+                </div>
+              </div>
             </div>
 
             <!-- CÉDULA O PASAPORTE -->
@@ -114,20 +126,40 @@
               </ion-select>
             </div>
 
-            <!-- 🌟 NÚMERO CELULAR CON CÓDIGO DE PAÍS -->
+            <!-- 🌟 NÚMERO CELULAR CON CÓDIGOS DE PAÍS MUNDIALES -->
+         <!-- 🌟 NÚMERO CELULAR CON CÓDIGOS DE PAÍS MUNDIALES -->
             <div style="display: flex; gap: 10px; margin-top: 15px;">
-              <ion-select class="input-moderno" label="País" labelPlacement="stacked" fill="outline" [(ngModel)]="codigoPais" interface="popover" style="flex: 0 0 110px;">
+              <ion-select class="input-moderno selector-pais-claro" label="País" labelPlacement="stacked" fill="outline" [(ngModel)]="codigoPais" interface="alert" [interfaceOptions]="{ cssClass: 'alerta-clara-gietaes', header: 'Seleccione un País' }" style="flex: 0 0 110px;">
+                <!-- América del Sur -->
                 <ion-select-option value="+593">🇪🇨 +593</ion-select-option>
                 <ion-select-option value="+57">🇨🇴 +57</ion-select-option>
                 <ion-select-option value="+51">🇵🇪 +51</ion-select-option>
                 <ion-select-option value="+58">🇻🇪 +58</ion-select-option>
-                <ion-select-option value="+1">🇺🇸 +1</ion-select-option>
+                <ion-select-option value="+54">🇦🇷 +54</ion-select-option>
+                <ion-select-option value="+56">🇨🇱 +56</ion-select-option>
+                <ion-select-option value="+591">🇧🇴 +591</ion-select-option>
+                <ion-select-option value="+595">🇵🇾 +595</ion-select-option>
+                <ion-select-option value="+598">🇺🇾 +598</ion-select-option>
+                <ion-select-option value="+55">🇧🇷 +55</ion-select-option>
+                
+                <!-- América del Norte y Centroamérica -->
+                <ion-select-option value="+1">🇺🇸/🇨🇦 +1</ion-select-option>
+                <ion-select-option value="+52">🇲🇽 +52</ion-select-option>
+                <ion-select-option value="+507">🇵🇦 +507</ion-select-option>
+                <ion-select-option value="+506">🇨🇷 +506</ion-select-option>
+                
+                <!-- Europa y Otros -->
                 <ion-select-option value="+34">🇪🇸 +34</ion-select-option>
+                <ion-select-option value="+44">🇬🇧 +44</ion-select-option>
+                <ion-select-option value="+39">🇮🇹 +39</ion-select-option>
+                <ion-select-option value="+49">🇩🇪 +49</ion-select-option>
+                <ion-select-option value="+33">🇫🇷 +33</ion-select-option>
+                <ion-select-option value="+81">🇯🇵 +81</ion-select-option>
+                <ion-select-option value="+86">🇨🇳 +86</ion-select-option>
               </ion-select>
               
               <ion-input class="input-moderno" style="flex: 1;" type="tel" maxlength="15" label="Número Celular" labelPlacement="stacked" fill="outline" [(ngModel)]="celular" placeholder="Ej: 0912345678"></ion-input>
             </div>
-            
             <div *ngIf="estadoCelular" class="mensaje-validacion" [ngClass]="estadoCelular.color">
               <ion-icon [name]="estadoCelular.color === 'exito' ? 'checkmark-circle-outline' : 'warning-outline'"></ion-icon>
               <span>{{ estadoCelular.texto }}</span>

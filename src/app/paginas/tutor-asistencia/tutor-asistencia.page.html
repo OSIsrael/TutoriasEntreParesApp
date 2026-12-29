@@ -168,7 +168,7 @@
       <div style="position: relative; margin-top: 5px;">
         <ion-item lines="none" style="--background: white; border-radius: 8px; border: 1px solid #cbd5e1;">
           <ion-icon name="search-outline" slot="start" style="color: #94a3b8;"></ion-icon>
-          <ion-input [(ngModel)]="busquedaEstudiante" (ionInput)="filtrarEstudiantes()" placeholder="Buscar por nombre o cédula..." style="--padding-start: 10px;"></ion-input>
+          <ion-input [(ngModel)]="busquedaEstudiante" (ionInput)="filtrarEstudiantes()" placeholder="Buscar por nombre o cédula..." style="--padding-start: 10px; color: #003366;"></ion-input>
         </ion-item>
         <div *ngIf="estudiantesFiltrados.length > 0" class="lista-sugerencias" style="position: absolute; top: 100%; left: 0; right: 0; z-index: 100; background: white; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); border: 1px solid #e2e8f0; margin-top: 5px;">
           <div *ngFor="let est of estudiantesFiltrados" (click)="seleccionarEstudiante(est)" style="padding: 10px 15px; border-bottom: 1px solid #f1f5f9; cursor: pointer;">

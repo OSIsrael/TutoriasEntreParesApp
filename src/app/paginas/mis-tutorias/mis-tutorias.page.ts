@@ -35,6 +35,10 @@ import {
   ]
 })
 export class MisTutoriasPage implements OnInit, OnDestroy {
+  // 🌟 AÑADIDO: REFERENCIA A LA LISTA PARA CERRAR ELEMENTOS DESLIZABLES
+  @ViewChild(IonList) ionList!: IonList;
+  @ViewChild('videoElement', { static: false }) videoElement!: ElementRef<HTMLVideoElement>;
+
   private dbService = inject(DatabaseService);
   private router = inject(Router); 
   private firestore = inject(Firestore);
@@ -60,7 +64,6 @@ export class MisTutoriasPage implements OnInit, OnDestroy {
 
   // 🌟 VARIABLES PARA LA CÁMARA WEB
   scanActive: boolean = false; 
-  @ViewChild('videoElement', { static: false }) videoElement!: ElementRef<HTMLVideoElement>;
   canvasElement!: HTMLCanvasElement;
   canvasContext!: CanvasRenderingContext2D | null;
   videoStream: MediaStream | null = null;
@@ -189,7 +192,6 @@ export class MisTutoriasPage implements OnInit, OnDestroy {
       const qEstudiante = query(collection(this.firestore, 'Reservas'), where('correoEstudiante', '==', this.correoUsuario));
       const snapshot = await getDocs(qEstudiante);
       
-      // Consultamos toda la tabla para contar cuántos se han unido a cada código
       const qTotalReservas = query(collection(this.firestore, 'Reservas'));
       const snapshotTotal = await getDocs(qTotalReservas);
       const conteoPorCodigo: { [codigo: string]: number } = {};
@@ -197,7 +199,6 @@ export class MisTutoriasPage implements OnInit, OnDestroy {
       snapshotTotal.forEach(doc => {
         const codigoClase = doc.data()['codigo'];
         if (codigoClase && codigoClase !== 'SIN CÓDIGO') {
-          // Contamos a todos (incluyendo al dueño), por lo que restaremos 1 luego
           conteoPorCodigo[codigoClase] = (conteoPorCodigo[codigoClase] || 0) + 1;
         }
       });
@@ -208,7 +209,6 @@ export class MisTutoriasPage implements OnInit, OnDestroy {
       for (const documento of snapshot.docs) {
         const res = documento.data();
         
-        // Verificamos si la fecha exacta ya pasó para eliminarla de la bandeja
         if (res['fecha_solicitud'] && res['dia_elegido'] !== 'Por definir') {
           const fechaExactaDeLaClase = this.calcularFechaExacta(res['fecha_solicitud'], res['dia_elegido'] || res['dia'], res['hora_elegida'] || res['hora']);
           fechaExactaDeLaClase.setHours(23, 59, 59, 999);
@@ -234,7 +234,6 @@ export class MisTutoriasPage implements OnInit, OnDestroy {
         }
 
         const codigoEval = res['codigo'] || 'SIN CÓDIGO';
-        // 🌟 CALCULAMOS LA CANTIDAD DE INVITADOS (Total inscritos al código - 1 el propio estudiante)
         const cantidadUnidos = codigoEval !== 'SIN CÓDIGO' ? (conteoPorCodigo[codigoEval] - 1) : 0;
 
         const tutoriaFormateada = {
@@ -243,9 +242,9 @@ export class MisTutoriasPage implements OnInit, OnDestroy {
           codigo: codigoEval,
           dia: res['dia_elegido'] || res['dia'] || 'Por definir',
           hora: res['hora_elegida'] || res['hora'] || 'Por definir',
-          fecha_exacta: res['fecha_exacta'] || '', // 🌟 LEE LA FECHA EXACTA
-          modalidad: res['modalidad'] || 'Presencial', // 🌟 LEE LA MODALIDAD
-          cantidadUnidos: cantidadUnidos > 0 ? cantidadUnidos : 0, // 🌟 GUARDA LA CANTIDAD DE INVITADOS
+          fecha_exacta: res['fecha_exacta'] || '', 
+          modalidad: res['modalidad'] || 'Presencial', 
+          cantidadUnidos: cantidadUnidos > 0 ? cantidadUnidos : 0, 
           color: colorEstado,
           estado: res['estado'],
           celularContacto: celularTutorMostrar, 
@@ -301,25 +300,62 @@ export class MisTutoriasPage implements OnInit, OnDestroy {
     window.open(urlWa, '_blank');
   }
 
+  // ==========================================
+  // 🌟 AÑADIDO: LÓGICA DE CANCELACIÓN (USA ALERTA NATIVA Y CIERRA LA TARJETA)
+  // ==========================================
   async cancelarTutoria(tutoria: any) {
-    const confirmar = await this.confirmarAccion(`¿Estás seguro de cancelar tu solicitud de tutoría para ${tutoria.materia}?`,'');
-    if (!confirmar) return;
-
-    try {
-      const tutoriaRef = doc(this.firestore, 'Reservas', tutoria.id);
-      await deleteDoc(tutoriaRef);
-      await this.dbService.crearNotificacion({
-        correo_destino: tutoria.correoDestino, 
-        titulo: 'Tutoría Cancelada ',
-        mensaje: `El estudiante ${this.nombreUsuario} ha cancelado su solicitud para ${tutoria.materia} el ${tutoria.dia}.`,
-        tipo: 'CANCELACION',
-        sede_destino: localStorage.getItem('sede') || 'GLOBAL'
-      });
-      this.mostrarAviso('Tutoría cancelada. El tutor ha sido notificado.','info');
-      await this.cargarMisTutorias(); 
-    } catch (error) {
-      this.mostrarAviso('Error al cancelar la tutoría.','error');
-    }
+    const alert = await this.alertController.create({
+      header: 'Confirmar Cancelación',
+      message: `¿Estás seguro de cancelar tu solicitud de tutoría para ${tutoria.materia}?`,
+      cssClass: 'alerta-premium-gietaes', // Puedes seguir usando tu clase CSS aquí
+      mode: 'md',
+      buttons: [
+        {
+          text: 'Cancelar',
+          role: 'cancel',
+          cssClass: 'btn-alerta-cancelar',
+          handler: () => {
+            // Cierra la tarjeta deslizable si el usuario aborta
+            if (this.ionList) {
+              this.ionList.closeSlidingItems();
+            }
+          }
+        },
+        {
+          text: 'Sí, Continuar',
+          role: 'confirm',
+          cssClass: 'btn-alerta-confirmar',
+          handler: async () => {
+            // Cierra la tarjeta deslizable antes de procesar la solicitud en la base de datos
+            if (this.ionList) {
+              this.ionList.closeSlidingItems();
+            }
+            
+            try {
+              const tutoriaRef = doc(this.firestore, 'Reservas', tutoria.id);
+              await deleteDoc(tutoriaRef);
+              
+              await this.dbService.crearNotificacion({
+                correo_destino: tutoria.correoDestino, 
+                titulo: 'Tutoría Cancelada',
+                mensaje: `El estudiante ${this.nombreUsuario} ha cancelado su solicitud para ${tutoria.materia} el ${tutoria.dia}.`,
+                tipo: 'CANCELACION',
+                sede_destino: localStorage.getItem('sede') || 'GLOBAL'
+              });
+              
+              this.mostrarAviso('Tutoría cancelada. El tutor ha sido notificado.', 'info'); 
+              await this.cargarMisTutorias(); 
+              
+            } catch (error) {
+              console.error("Error al cancelar la tutoría:", error);
+              this.mostrarAviso('Error al cancelar la tutoría.', 'error');
+            }
+          }
+        }
+      ]
+    });
+  
+    await alert.present();
   }
 
   generarIdNumerico(idString: string): number {
@@ -474,15 +510,13 @@ export class MisTutoriasPage implements OnInit, OnDestroy {
       const codigoEncontrado = jsQR(imageData.data, imageData.width, imageData.height, { inversionAttempts: "dontInvert" });
 
       if (codigoEncontrado) {
-        // Detenemos la cámara
         this.detenerEscanerWeb();
-        this.codigoIngresado = codigoEncontrado.data; // Aquí guardamos el código leído
-        this.unirsePorCodigo(); // Y ejecutamos el proceso de unirse directamente
+        this.codigoIngresado = codigoEncontrado.data; 
+        this.unirsePorCodigo(); 
         return;
       }
     }
     
-    // Si no encontró nada, sigue buscando en el siguiente frame
     requestAnimationFrame(this.escanearCuadro.bind(this));
   }
 
@@ -514,6 +548,7 @@ export class MisTutoriasPage implements OnInit, OnDestroy {
     await toast.present();
   }
 
+  // La función 'confirmarAccion' original se mantiene por si se utiliza en otra parte de la clase.
   async confirmarAccion(cabecera: string, mensaje: string): Promise<boolean> {
     return new Promise(async (resolve) => {
       const alert = await this.alertController.create({

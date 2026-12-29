@@ -48,17 +48,17 @@ export class PerfilPage implements OnInit {
   rolUsuario: string = '';
   esAdmin: boolean = false;
   hayNotificacionesSinLeer: boolean = false;
-  puedePostularse: boolean = true;
+  
+  // 🌟 VARIABLE CLAVE PARA OCULTAR EL BOTÓN
+  puedePostularse: boolean = true; 
 
   @ViewChild('barCanvas', { static: false }) private barCanvas!: ElementRef;
   graficoBarras: any;
   totalTutorias: number = 0;
 
-  // 🌟 VARIABLES DE FILTRO POR PERIODO
   filtroPeriodo: string = 'ACTUAL';
   periodoActualApp: string = '';
 
-  // 🌟 VARIABLES PARA MENÚS DESPLEGABLES DE CABECERA
   menuRolAbierto: boolean = false;
   eventoRol: any = null;
   menuPerfilAbierto: boolean = false;
@@ -75,14 +75,12 @@ export class PerfilPage implements OnInit {
     });
   }
 
-  // 🌟 GETTER DINÁMICO PARA EL ÍCONO DEL ROL
   get iconoRolActual(): string {
     if (this.rolUsuario === 'ADMIN' || this.rolUsuario === 'COORDINADOR') return 'shield-checkmark-outline';
     if (this.rolUsuario === 'TUTOR') return 'briefcase-outline';
     return 'school-outline';
   }
 
-  // 🌟 TRADUCE EL ROL AL NOMBRE DEL ESPACIO DE TRABAJO
   get nombrePanelActual(): string {
     if (this.rolUsuario === 'ADMIN' || this.rolUsuario === 'COORDINADOR') return 'COORDINACIÓN';
     if (this.rolUsuario === 'TUTOR') return 'TUTOR';
@@ -92,7 +90,6 @@ export class PerfilPage implements OnInit {
   ngOnInit() {}
   
   async ionViewWillEnter() {
-    // 🌟 1. CARGAMOS EL PERIODO
     await this.dbService.cargarConfiguracionGlobal();
     this.periodoActualApp = this.dbService.periodo_actual;
 
@@ -102,31 +99,39 @@ export class PerfilPage implements OnInit {
       return;
     }
 
+    this.usuario.correo = correoGuardado; // Asignamos el correo para que se vea en el popover
+
     let dataPerfil: any = null;
     let coleccionOrigen = 'Estudiantes';
 
+    // 🌟 1. VERIFICAMOS SI ES ADMIN
     const adminSnap = await getDoc(doc(this.firestore, 'Administradores', correoGuardado));
     if (adminSnap.exists()) {
       dataPerfil = adminSnap.data();
       coleccionOrigen = 'Administradores';
+      this.puedePostularse = false; // El Admin no se postula
     } else {
+      // 🌟 2. VERIFICAMOS SI ES TUTOR
       const tutorSnap = await getDoc(doc(this.firestore, 'Tutores', correoGuardado));
       if (tutorSnap.exists()) {
         dataPerfil = tutorSnap.data();
         coleccionOrigen = 'Tutores';
+        this.puedePostularse = false; // 🌟 EL SECRETO: Si es tutor oficial, el botón DESAPARECE
       } else {
+        // 🌟 3. VERIFICAMOS SI ES ESTUDIANTE NORMAL
         const estSnap = await getDoc(doc(this.firestore, 'Estudiantes', correoGuardado));
         if (estSnap.exists()) {
           dataPerfil = estSnap.data();
           coleccionOrigen = 'Estudiantes';
+          this.puedePostularse = true; // Solo el estudiante normal puede ver el botón
         }
       }
     }
 
+    // Actualizamos los datos visuales
     if (dataPerfil) {
       this.usuario.nombre = (dataPerfil['nombre_completo'] || dataPerfil['nombre'] || 'USUARIO').toUpperCase();
       this.usuario.sede = (dataPerfil['sede'] || 'CUENCA').toUpperCase();
-      // Leemos el rol en el que está navegando actualmente, no el que leímos en la BDD
       this.rolUsuario = (localStorage.getItem('rol') || 'ESTUDIANTE').toUpperCase();
       
       localStorage.setItem('nombre', this.usuario.nombre);
@@ -137,12 +142,9 @@ export class PerfilPage implements OnInit {
     
     if (coleccionOrigen === 'Administradores') {
       this.esTutor = false;
-      this.puedePostularse = false;
       localStorage.setItem('es_admin_puro', 'true'); 
     } else {
-      // Un admin no puro (coordinador estudiantil) sí puede ser tutor
       this.esTutor = (this.rolUsuario === 'TUTOR' || this.rolUsuario === 'COORDINADOR');
-      this.puedePostularse = true;
       localStorage.setItem('es_admin_puro', 'false');
     }
 
@@ -152,9 +154,6 @@ export class PerfilPage implements OnInit {
     setTimeout(() => { this.cargarEstadisticasEstudiante(); }, 500);
   }
 
-  // ==========================================
-  // 🌟 MÉTODOS PARA MENÚS DE CABECERA
-  // ==========================================
   async cargarPermisosPaneles(correo: string) {
     this.tienePanelTutor = false;
     this.tienePanelAdmin = false;
@@ -164,7 +163,10 @@ export class PerfilPage implements OnInit {
       const snapEst = await getDocs(qEst);
       if (!snapEst.empty) {
         const rolDB = (snapEst.docs[0].data()['rol'] || snapEst.docs[0].data()['Rol'] || '').toUpperCase().trim();
-        if (rolDB === 'TUTOR') this.tienePanelTutor = true;
+        if (rolDB === 'TUTOR') {
+          this.tienePanelTutor = true;
+          this.puedePostularse = false; // Doble validación por si acaso
+        }
         if (rolDB === 'COORDINADOR' || rolDB === 'ADMIN') {
           this.tienePanelTutor = true;
           this.tienePanelAdmin = true;
@@ -173,49 +175,23 @@ export class PerfilPage implements OnInit {
       if (!this.tienePanelTutor) {
         const qTut = query(collection(this.firestore, 'Tutores'), where('correo', '==', correo));
         const snapTut = await getDocs(qTut);
-        if (!snapTut.empty) this.tienePanelTutor = true;
+        if (!snapTut.empty) {
+          this.tienePanelTutor = true;
+          this.puedePostularse = false; // Si está en Tutores, no postula
+        }
       }
     } catch (error) {
       console.error("Error cargando permisos:", error);
     }
-    if (this.cdr) this.cdr.detectChanges(); // Forzamos actualización visual
+    if (this.cdr) this.cdr.detectChanges(); 
   }
 
-  abrirMenuRol(evento: any) {
-    this.eventoRol = evento;
-    this.menuRolAbierto = true;
-  }
+  abrirMenuRol(evento: any) { this.eventoRol = evento; this.menuRolAbierto = true; }
+  abrirMenuPerfil(evento: any) { this.eventoPerfil = evento; this.menuPerfilAbierto = true; }
+  irAPanel(ruta: string, rolDestino: string) { this.menuRolAbierto = false; localStorage.setItem('rol', rolDestino); setTimeout(() => { this.router.navigate([ruta]); }, 150); }
+  irAPerfil() { this.menuPerfilAbierto = false; }
+  async cerrarSesion() { this.menuPerfilAbierto = false; try { await signOut(this.auth); localStorage.clear(); this.navCtrl.navigateRoot('/login'); } catch (error) { localStorage.clear(); this.navCtrl.navigateRoot('/login'); } }
 
-  abrirMenuPerfil(evento: any) {
-    this.eventoPerfil = evento;
-    this.menuPerfilAbierto = true;
-  }
-
-  irAPanel(ruta: string, rolDestino: string) {
-    this.menuRolAbierto = false; 
-    localStorage.setItem('rol', rolDestino); 
-    setTimeout(() => { this.router.navigate([ruta]); }, 150); 
-  }
-
-  irAPerfil() {
-    this.menuPerfilAbierto = false;
-  }
-
-  async cerrarSesion() {
-    this.menuPerfilAbierto = false;
-    try {
-      await signOut(this.auth);
-      localStorage.clear();
-      this.navCtrl.navigateRoot('/login');
-    } catch (error) {
-      localStorage.clear();
-      this.navCtrl.navigateRoot('/login');
-    }
-  }
-
-  // ==========================================
-  // 🌟 ESTADÍSTICAS Y OTRAS FUNCIONES
-  // ==========================================
   async cargarEstadisticasEstudiante() {
     try {
       const q = query(collection(this.firestore, 'Reservas'), where('correoEstudiante', '==', this.usuario.correo));
@@ -238,9 +214,7 @@ export class PerfilPage implements OnInit {
       const labels = Object.keys(conteoMaterias);
       const dataGrafico = Object.values(conteoMaterias);
       this.generarGraficoBarras(labels, dataGrafico);
-    } catch (error) {
-      console.error("Error cargando estadísticas del estudiante: ", error);
-    }
+    } catch (error) {}
   }
 
   generarGraficoBarras(labels: string[], data: number[]) {
@@ -250,18 +224,9 @@ export class PerfilPage implements OnInit {
       type: 'bar',
       data: {
         labels: labels,
-        datasets: [{
-          label: 'Tutorías Recibidas',
-          data: data,
-          backgroundColor: '#003366', 
-          borderRadius: 6
-        }]
+        datasets: [{ label: 'Tutorías Recibidas', data: data, backgroundColor: '#003366', borderRadius: 6 }]
       },
-      options: {
-        responsive: true,
-        plugins: { legend: { display: false } },
-        scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } }
-      }
+      options: { responsive: true, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } } }
     });
   }
 
@@ -279,44 +244,21 @@ export class PerfilPage implements OnInit {
     this.router.navigate(['/notificaciones'], { queryParams: { panel: panelContexto } }); 
   }
   
-  // 🌟 NAVEGACIÓN DIRECTA A POSTULARSE
-  irAPostulacion() { 
-    this.router.navigate(['/tabs/postulacion']); 
-  }
+  irAPostulacion() { this.router.navigate(['/tabs/postulacion']); }
 
   async mostrarAviso(mensaje: string, tipo: 'exito' | 'error' | 'advertencia' | 'info' = 'exito') {
-    let icono = 'checkmark-circle-outline';
-    let claseCss = 'toast-exito';
-
-    if (tipo === 'error') {
-      icono = 'close-circle-outline';
-      claseCss = 'toast-error';
-    } else if (tipo === 'advertencia') {
-      icono = 'warning-outline';
-      claseCss = 'toast-advertencia';
-    } else if (tipo === 'info') {
-      icono = 'information-circle-outline';
-      claseCss = 'toast-info';
-    }
-
-    const toast = await this.toastController.create({
-      message: mensaje,
-      duration: 3000,
-      position: 'top', 
-      icon: icono,
-      cssClass: `toast-premium-gietaes ${claseCss}`,
-      mode: 'ios' 
-    });
+    let icono = 'checkmark-circle-outline'; let claseCss = 'toast-exito';
+    if (tipo === 'error') { icono = 'close-circle-outline'; claseCss = 'toast-error'; } 
+    else if (tipo === 'advertencia') { icono = 'warning-outline'; claseCss = 'toast-advertencia'; } 
+    else if (tipo === 'info') { icono = 'information-circle-outline'; claseCss = 'toast-info'; }
+    const toast = await this.toastController.create({ message: mensaje, duration: 3000, position: 'top', icon: icono, cssClass: `toast-premium-gietaes ${claseCss}`, mode: 'ios' });
     await toast.present();
   }
 
   async confirmarAccion(cabecera: string, mensaje: string): Promise<boolean> {
     return new Promise(async (resolve) => {
       const alert = await this.alertController.create({
-        header: cabecera,
-        message: mensaje,
-        cssClass: 'alerta-premium-gietaes',
-        mode: 'md', 
+        header: cabecera, message: mensaje, cssClass: 'alerta-premium-gietaes', mode: 'md', 
         buttons: [
           { text: 'Cancelar', role: 'cancel', cssClass: 'btn-alerta-cancelar', handler: () => resolve(false) },
           { text: 'Sí, Continuar', cssClass: 'btn-alerta-confirmar', handler: () => resolve(true) }

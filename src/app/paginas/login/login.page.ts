@@ -37,13 +37,15 @@ export class LoginPage implements OnInit {
   correoGoogle: string = ''; 
   correoInstitucional: string = ''; 
   
-  nombreCompleto: string = '';
+  // 🌟 SEPARAMOS NOMBRES Y APELLIDOS
+  nombres: string = '';
+  apellidos: string = '';
+  
   sede: string = '';       
   cedula: string = '';
   ciclo: string = '';
   beca: string = '';
   
-  // 🌟 NUEVAS VARIABLES PARA TELÉFONO
   codigoPais: string = '+593';
   celular: string = '';
 
@@ -64,11 +66,22 @@ export class LoginPage implements OnInit {
     return { texto: 'Debe terminar en @est.ups.edu.ec o @ups.edu.ec', color: 'error' };
   }
 
-  get estadoNombre(): { texto: string, color: string } | null {
-    if (!this.nombreCompleto) return null;
-    const val = this.validarNombreCompleto(this.nombreCompleto);
-    if (val.valido) return { texto: 'Nombre correcto', color: 'exito' };
-    return { texto: val.mensaje, color: 'error' };
+  // 🌟 VALIDACIÓN INDIVIDUAL DE NOMBRES
+  get estadoNombres(): { texto: string, color: string } | null {
+    if (!this.nombres) return null;
+    const regex = /^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]+$/;
+    if (!regex.test(this.nombres)) return { texto: 'Solo se permiten letras', color: 'error' };
+    if (this.nombres.trim().split(' ').length < 2) return { texto: 'Por favor, ingrese sus dos nombres', color: 'advertencia' };
+    return { texto: 'Nombres válidos', color: 'exito' };
+  }
+
+  // 🌟 VALIDACIÓN INDIVIDUAL DE APELLIDOS
+  get estadoApellidos(): { texto: string, color: string } | null {
+    if (!this.apellidos) return null;
+    const regex = /^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]+$/;
+    if (!regex.test(this.apellidos)) return { texto: 'Solo se permiten letras', color: 'error' };
+    if (this.apellidos.trim().split(' ').length < 2) return { texto: 'Por favor, ingrese sus dos apellidos', color: 'advertencia' };
+    return { texto: 'Apellidos válidos', color: 'exito' };
   }
 
   get estadoCedula(): { texto: string, color: string } | null {
@@ -78,7 +91,6 @@ export class LoginPage implements OnInit {
     return { texto: val.mensaje, color: 'error' };
   }
 
-  // 🌟 VALIDACIÓN DE CELULAR ADAPTATIVA SEGÚN EL PAÍS
   get estadoCelular(): { texto: string, color: string } | null {
     if (!this.celular) return null;
     
@@ -115,16 +127,26 @@ export class LoginPage implements OnInit {
     this.cargando = false;
     this.correoGoogle = '';
     this.correoInstitucional = '';
-    this.nombreCompleto = '';
+    this.nombres = '';
+    this.apellidos = '';
     this.sede = '';
     this.cedula = '';
     this.carreraSeleccionada = '';
     this.busquedaCarrera = '';
     this.ciclo = '';
     this.beca = '';
-    this.codigoPais = '+593'; // Restaurar a Ecuador por defecto
+    this.codigoPais = '+593'; 
     this.celular = '';
     this.carrerasFiltradas = [];
+  }
+
+  // 🌟 FORZAR MAYÚSCULAS EN TIEMPO REAL
+  forzarMayusculas(campo: 'nombres' | 'apellidos') {
+    if (campo === 'nombres') {
+      this.nombres = this.nombres.toUpperCase();
+    } else {
+      this.apellidos = this.apellidos.toUpperCase();
+    }
   }
 
   validarDocumento(docId: string): { valido: boolean, mensaje: string } {
@@ -164,49 +186,13 @@ export class LoginPage implements OnInit {
     return digitoVerificador === parseInt(cedula.charAt(9), 10);
   }
 
-  // 🌟 NUEVA LÓGICA DE VALIDACIÓN CELULAR
   validarCelular(celular: string, codigoPais: string): boolean {
-    let limpio = celular.replace(/\D/g, ''); // Quitamos todo menos números
-    
+    let limpio = celular.replace(/\D/g, ''); 
     if (codigoPais === '+593') {
-      // Ecuador: Acepta "09XXXX..." (10 dígitos) o "9XXXX..." (9 dígitos)
       return (limpio.length === 10 && limpio.startsWith('09')) || (limpio.length === 9 && limpio.startsWith('9'));
     } else {
-      // Internacional: Al menos 8 dígitos, máximo 15
       return limpio.length >= 8 && limpio.length <= 15;
     }
-  }
-
-  validarNombreCompleto(nombre: string): { valido: boolean, mensaje: string, nombreLimpio: string } {
-    if (!nombre) return { valido: false, mensaje: "El nombre está vacío.", nombreLimpio: "" };
-
-    const limpio = nombre.trim().replace(/\s+/g, ' ');
-    const regexSoloLetras = /^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]+$/;
-    
-    if (!regexSoloLetras.test(limpio)) {
-      return { valido: false, mensaje: "El nombre solo debe contener letras y espacios.", nombreLimpio: limpio };
-    }
-
-    const palabras = limpio.split(' ');
-
-    if (palabras.length < 4) {
-      return { 
-        valido: false, 
-        mensaje: "Debes ingresar obligatoriamente dos nombres y dos apellidos.", 
-        nombreLimpio: limpio 
-      };
-    }
-
-    const palabraInvalida = palabras.find(p => p.length < 2);
-    if (palabraInvalida) {
-      return { 
-        valido: false, 
-        mensaje: `Has ingresado iniciales ("${palabraInvalida}"). Por favor, escribe tus nombres completos.`, 
-        nombreLimpio: limpio 
-      };
-    }
-
-    return { valido: true, mensaje: "", nombreLimpio: limpio.toUpperCase() }; 
   }
 
   filtrarCarreras() {
@@ -225,21 +211,16 @@ export class LoginPage implements OnInit {
 
   async ingresarConGoogle() {
     this.cargando = true;
-
     try {
       const proveedor = new GoogleAuthProvider();
       proveedor.setCustomParameters({ prompt: 'select_account' });
-
       const resultadoAuth = await signInWithPopup(this.auth, proveedor);
       const usuarioGoogle = resultadoAuth.user;
-
       if (!usuarioGoogle.email) {
         this.mostrarAviso("Error al leer la cuenta de Google.",'error');
         this.cargando = false; return;
       }
-
       this.correoGoogle = usuarioGoogle.email.toLowerCase().trim();
-      
       const respuestaBdd = await this.dbService.verificarUsuarioExistente(this.correoGoogle);
 
       if (respuestaBdd.existe) {
@@ -249,11 +230,23 @@ export class LoginPage implements OnInit {
           this.correoInstitucional = this.correoGoogle;
         }
         
-        this.nombreCompleto = usuarioGoogle.displayName ? usuarioGoogle.displayName.toUpperCase() : ''; 
+        // 🌟 SI GOOGLE NOS DA EL NOMBRE, LO SEPARAMOS INTELIGENTEMENTE
+        if (usuarioGoogle.displayName) {
+          const partes = usuarioGoogle.displayName.toUpperCase().split(' ');
+          if (partes.length >= 4) {
+            this.nombres = partes.slice(0, 2).join(' ');
+            this.apellidos = partes.slice(2).join(' ');
+          } else if (partes.length >= 2) {
+            this.nombres = partes[0];
+            this.apellidos = partes.slice(1).join(' ');
+          } else {
+            this.nombres = partes[0];
+          }
+        }
+
         this.modoRegistro = true;
         this.cargando = false;
       }
-
     } catch (error: any) {
       console.error("Error Auth:", error);
       this.cargando = false;
@@ -261,10 +254,13 @@ export class LoginPage implements OnInit {
   }
 
   async procesarRegistroCompleto() {
-    if (!this.correoInstitucional || !this.nombreCompleto || !this.cedula || !this.carreraSeleccionada || !this.ciclo || !this.beca || !this.celular || !this.sede) {
+    if (!this.correoInstitucional || !this.nombres || !this.apellidos || !this.cedula || !this.carreraSeleccionada || !this.ciclo || !this.beca || !this.celular || !this.sede) {
       this.mostrarAviso("Por favor llena todos los campos obligatorios.",'advertencia');
       return;
     }
+
+    // 🌟 UNIFICAMOS LOS NOMBRES PARA LA BASE DE DATOS
+    const nombreUnificado = `${this.nombres.trim()} ${this.apellidos.trim()}`;
 
     const correoLimpio = this.correoInstitucional.toLowerCase().trim();
 
@@ -273,13 +269,6 @@ export class LoginPage implements OnInit {
       return;
     }
 
-    const validacionNombre = this.validarNombreCompleto(this.nombreCompleto);
-    if (!validacionNombre.valido) {
-      this.mostrarAviso(validacionNombre.mensaje,'info');
-      return;
-    }
-    this.nombreCompleto = validacionNombre.nombreLimpio; 
-
     const valDoc = this.validarDocumento(this.cedula);
     if (!valDoc.valido) {
       this.mostrarAviso("El documento de identidad ingresado no es válido.", 'error'); 
@@ -287,14 +276,13 @@ export class LoginPage implements OnInit {
     }
     this.cedula = this.cedula.trim().toUpperCase(); 
 
-    // 🌟 VALIDAMOS Y ESTANDARIZAMOS EL CELULAR
     if (!this.validarCelular(this.celular, this.codigoPais)) {
       this.mostrarAviso("El número de celular ingresado no es válido para su país.",'info'); return;
     }
 
     let celularEstandar = this.celular.replace(/\D/g, '');
     if (!celularEstandar.startsWith('0')) {
-      celularEstandar = '0' + celularEstandar; // Forzamos el cero inicial para estandarizar
+      celularEstandar = '0' + celularEstandar; 
     }
 
     this.cargando = true;
@@ -346,14 +334,14 @@ export class LoginPage implements OnInit {
     const nuevoEstudiante = {
       correo_google: this.correoGoogle,    
       correo: correoLimpio,                
-      nombre_completo: this.nombreCompleto, 
+      nombre_completo: nombreUnificado, // 🌟 GUARDAMOS EL NOMBRE COMO ANTES
       cedula: this.cedula, 
       sede: this.sede,               
       carrera: this.carreraSeleccionada, 
       ciclo: this.ciclo,
       beca: this.beca,
-      codigo_pais: this.codigoPais, // 🌟 GUARDAMOS EL PAÍS
-      celular: celularEstandar,     // 🌟 GUARDAMOS EL CELULAR CON EL CERO INICIAL
+      codigo_pais: this.codigoPais, 
+      celular: celularEstandar,     
       estado: 'ACTIVO',
       rol: 'ESTUDIANTE',
       fecha_registro: new Date().toISOString()
@@ -372,7 +360,6 @@ export class LoginPage implements OnInit {
     localStorage.setItem('ciclo', datos.ciclo);
     localStorage.setItem('cedula', datos.cedula);
     
-    // 🌟 GUARDAMOS EL CELULAR Y EL CÓDIGO EN LOCALSTORAGE PARA FUTUROS USOS
     localStorage.setItem('celular', datos.celular);
     localStorage.setItem('codigo_pais', datos.codigo_pais || '+593');
 
@@ -381,27 +368,13 @@ export class LoginPage implements OnInit {
   }
 
   async mostrarAviso(mensaje: string, tipo: 'exito' | 'error' | 'advertencia' | 'info' = 'exito') {
-    let icono = 'checkmark-circle-outline';
-    let claseCss = 'toast-exito';
-
-    if (tipo === 'error') {
-      icono = 'close-circle-outline';
-      claseCss = 'toast-error';
-    } else if (tipo === 'advertencia') {
-      icono = 'warning-outline';
-      claseCss = 'toast-advertencia';
-    } else if (tipo === 'info') {
-      icono = 'information-circle-outline';
-      claseCss = 'toast-info';
-    }
+    let icono = 'checkmark-circle-outline'; let claseCss = 'toast-exito';
+    if (tipo === 'error') { icono = 'close-circle-outline'; claseCss = 'toast-error'; } 
+    else if (tipo === 'advertencia') { icono = 'warning-outline'; claseCss = 'toast-advertencia'; } 
+    else if (tipo === 'info') { icono = 'information-circle-outline'; claseCss = 'toast-info'; }
 
     const toast = await this.toastController.create({
-      message: mensaje,
-      duration: 3000,
-      position: 'top', 
-      icon: icono,
-      cssClass: `toast-premium-gietaes ${claseCss}`,
-      mode: 'ios' 
+      message: mensaje, duration: 3000, position: 'top', icon: icono, cssClass: `toast-premium-gietaes ${claseCss}`, mode: 'ios' 
     });
     await toast.present();
   }

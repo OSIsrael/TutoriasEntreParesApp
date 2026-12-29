@@ -15,7 +15,7 @@ import {
   informationCircleOutline, documentTextOutline, swapHorizontalOutline, schoolOutline, 
   briefcaseOutline, shieldCheckmarkOutline, chevronDownOutline, chevronBackOutline,
   informationCircle, closeCircle, personCircleOutline, checkmarkCircle, 
-  settingsOutline, logOutOutline // 🌟 AÑADIDOS PARA EL POPOVER DE PERFIL
+  settingsOutline, logOutOutline, businessOutline
 } from 'ionicons/icons';
 import { Firestore, collection, query, where, getDocs, doc, updateDoc, deleteDoc, getDoc } from '@angular/fire/firestore';
 import { DatabaseService } from '../../services/database';
@@ -61,14 +61,13 @@ export class TutorTutoriasPage implements OnInit {
   private toastController = inject(ToastController);
   private alertController = inject(AlertController);
   
-  // 🌟 PERMISOS DE PANELES
   tienePanelTutor: boolean = false;
   tienePanelAdmin: boolean = false;
 
   tutoriasPorImpartir: any[] = [];
   cargando: boolean = true;
   correoUsuario: string = '';
-  nombreUsuario: string = ''; // 🌟 AÑADIDO PARA LA CABECERA
+  nombreUsuario: string = ''; 
   rolUsuario: string = '';
   hayNotificacionesSinLeer: boolean = false;
   mostrarGuiaTutor: boolean = false;
@@ -77,13 +76,11 @@ export class TutorTutoriasPage implements OnInit {
   menuEstadoAbierto: boolean = false;
   tutoriaSeleccionada: any = null;
 
-  // 🌟 VARIABLES PARA MENÚS DESPLEGABLES
   menuRolAbierto: boolean = false;
   eventoRol: any = null;
   menuPerfilAbierto: boolean = false;
   eventoPerfil: any = null;
 
-  // 🌟 GETTERS PARA LA CABECERA DINÁMICA
   get iconoRolActual(): string {
     if (this.rolUsuario === 'ADMIN' || this.rolUsuario === 'COORDINADOR') return 'shield-checkmark-outline';
     if (this.rolUsuario === 'TUTOR') return 'briefcase-outline';
@@ -97,14 +94,14 @@ export class TutorTutoriasPage implements OnInit {
   }
 
   constructor() {
-    addIcons({personCircleOutline,swapHorizontalOutline,helpCircleOutline,notificationsOutline,calendarOutline,bookOutline,informationCircleOutline,personOutline,timeOutline,chevronDownOutline,logoWhatsapp,trashOutline,checkmarkCircleOutline,documentTextOutline,closeOutline,schoolOutline,briefcaseOutline,shieldCheckmarkOutline,chevronBackOutline,closeCircleOutline,informationCircle,checkmarkCircle,closeCircle, settingsOutline, logOutOutline});
+    addIcons({personCircleOutline,swapHorizontalOutline,helpCircleOutline,notificationsOutline,calendarOutline,bookOutline,informationCircleOutline,personOutline,timeOutline,chevronDownOutline,logoWhatsapp,trashOutline,checkmarkCircleOutline,documentTextOutline,closeOutline,schoolOutline,briefcaseOutline,shieldCheckmarkOutline,chevronBackOutline,closeCircleOutline,informationCircle,checkmarkCircle,closeCircle, settingsOutline, logOutOutline, businessOutline});
   }
 
   ngOnInit() { }
 
   async ionViewWillEnter() {
     this.correoUsuario = localStorage.getItem('correo') || '';
-    this.nombreUsuario = localStorage.getItem('nombre') || ''; // 🌟 CARGAMOS EL NOMBRE
+    this.nombreUsuario = localStorage.getItem('nombre') || ''; 
     this.rolUsuario = (localStorage.getItem('rol') || 'ESTUDIANTE').toUpperCase();
     
     await this.cargarPermisosPaneles(this.correoUsuario);
@@ -145,13 +142,32 @@ export class TutorTutoriasPage implements OnInit {
         return !leidas.includes(correo);
       });
       this.hayNotificacionesSinLeer = sinLeer.length > 0;
-    } catch (error) {
-      console.error("Error al verificar notificaciones:", error);
-    }
+    } catch (error) {}
   }
 
   irANotificaciones() {
     this.router.navigate(['/notificaciones'], { queryParams: { panel: 'TUTOR' } });
+  }
+
+  // 🌟 FUNCIÓN MATEMÁTICA PARA CALCULAR LA FECHA
+  calcularFechaPorDia(diaElegido: string): string {
+    const dias = ['domingo', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado'];
+    const meses = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+    
+    const diaNormalizado = diaElegido.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+    const diaIndex = dias.indexOf(diaNormalizado);
+    const hoy = new Date();
+    
+    if (diaIndex !== -1) {
+      const hoyIndex = hoy.getDay();
+      let diasFaltantes = diaIndex - hoyIndex;
+      if (diasFaltantes < 0) diasFaltantes += 7; 
+      
+      const fecha = new Date(hoy);
+      fecha.setDate(hoy.getDate() + diasFaltantes);
+      return `${fecha.getDate()} de ${meses[fecha.getMonth()]}`;
+    }
+    return '';
   }
 
  async cargarTutoriasPorImpartir() {
@@ -167,19 +183,26 @@ export class TutorTutoriasPage implements OnInit {
 
       snapshot.forEach(documento => {
         const res = documento.data();
-        
         if (res['estado'] === 'CANCELADA') return;
 
         let colorEstado = '#fde047'; 
         if (res['estado'] === 'CONFIRMADA' || res['estado'] === 'ACEPTADA') colorEstado = '#34d399'; 
 
-    const tutoriaFormateada: any = {
+        const diaElegido = res['dia_elegido'] || res['dia'] || 'Por definir';
+        
+        // 🌟 CALCULAMOS LA FECHA EXACTA SI LA BASE DE DATOS NO LA TIENE
+        let fechaExacta = res['fecha_exacta'];
+        if (!fechaExacta && diaElegido !== 'Por definir') {
+          fechaExacta = this.calcularFechaPorDia(diaElegido);
+        }
+
+        const tutoriaFormateada: any = {
           id: documento.id,
           materia: res['materia'],
           codigo: res['codigo'] || res['codigo_tutoria'] || 'SIN CÓDIGO',
-          dia: res['dia_elegido'] || res['dia'] || 'Por definir',
+          dia: diaElegido,
           hora: res['hora_elegida'] || res['hora'] || 'Por definir',
-          fecha_exacta: res['fecha_exacta'] || '', 
+          fecha_exacta: fechaExacta || '', // 🌟 AHORA SIEMPRE TENDRÁ LA FECHA
           modalidad: res['modalidad'] || 'Presencial', 
           color: colorEstado,
           estado: res['estado'],
@@ -189,7 +212,6 @@ export class TutorTutoriasPage implements OnInit {
           correoEstudiante: res['correoEstudiante'],
           tipoDerivacion: res['tipo_derivacion'] || 'DECISIÓN PROPIA',
           es_invitado: res['es_invitado'] || false, 
-          // 🌟 SOLUCIÓN: Atrapamos cualquier posible nombre de variable del Docente
           docente: res['docente'] || res['nombreDocente'] || res['docenteEstudiante'] || res['nombre_docente'] || '', 
           alumnosExtra: [] 
         };
@@ -197,7 +219,6 @@ export class TutorTutoriasPage implements OnInit {
         if (tutoriaFormateada.codigo !== 'SIN CÓDIGO') {
           if (tutoriasAgrupadas.has(tutoriaFormateada.codigo)) {
             const master = tutoriasAgrupadas.get(tutoriaFormateada.codigo);
-            // Si el que acabamos de leer es el dueño original, intercambiamos roles
             if (!tutoriaFormateada.es_invitado && master.es_invitado) {
               tutoriaFormateada.alumnosExtra = [...master.alumnosExtra, master];
               tutoriasAgrupadas.set(tutoriaFormateada.codigo, tutoriaFormateada);
@@ -423,7 +444,6 @@ export class TutorTutoriasPage implements OnInit {
           this.mostrarAviso('No hay reemplazo automático disponible. Se ha enviado al Administrador.', 'advertencia');
         }
       }
-
     } catch (error) {
       console.error('Error procesando cancelación:', error);
       this.mostrarAviso('Ocurrió un error al procesar la cancelación.', 'error');
@@ -459,36 +479,19 @@ export class TutorTutoriasPage implements OnInit {
     return null; 
   }
 
-  abrirGuia() {
-    this.mostrarGuiaTutor = true;
-  }
-
-  cerrarGuia() {
-    this.mostrarGuiaTutor = false;
-  }
+  abrirGuia() { this.mostrarGuiaTutor = true; }
+  cerrarGuia() { this.mostrarGuiaTutor = false; }
 
   async mostrarAviso(mensaje: string, tipo: 'exito' | 'error' | 'advertencia' | 'info' = 'exito') {
     let icono = 'checkmark-circle-outline';
     let claseCss = 'toast-exito';
 
-    if (tipo === 'error') {
-      icono = 'close-circle-outline';
-      claseCss = 'toast-error';
-    } else if (tipo === 'advertencia') {
-      icono = 'warning-outline';
-      claseCss = 'toast-advertencia';
-    } else if (tipo === 'info') {
-      icono = 'information-circle-outline';
-      claseCss = 'toast-info';
-    }
+    if (tipo === 'error') { icono = 'close-circle-outline'; claseCss = 'toast-error'; } 
+    else if (tipo === 'advertencia') { icono = 'warning-outline'; claseCss = 'toast-advertencia'; } 
+    else if (tipo === 'info') { icono = 'information-circle-outline'; claseCss = 'toast-info'; }
 
     const toast = await this.toastController.create({
-      message: mensaje,
-      duration: 3000,
-      position: 'top', 
-      icon: icono,
-      cssClass: `toast-premium-gietaes ${claseCss}`,
-      mode: 'ios' 
+      message: mensaje, duration: 3000, position: 'top', icon: icono, cssClass: `toast-premium-gietaes ${claseCss}`, mode: 'ios' 
     });
     await toast.present();
   }
@@ -496,10 +499,7 @@ export class TutorTutoriasPage implements OnInit {
   async confirmarAccion(cabecera: string, mensaje: string): Promise<boolean> {
     return new Promise(async (resolve) => {
       const alert = await this.alertController.create({
-        header: cabecera,
-        message: mensaje,
-        cssClass: 'alerta-premium-gietaes',
-        mode: 'md', 
+        header: cabecera, message: mensaje, cssClass: 'alerta-premium-gietaes', mode: 'md', 
         buttons: [
           { text: 'Cancelar', role: 'cancel', cssClass: 'btn-alerta-cancelar', handler: () => resolve(false) },
           { text: 'Sí, Continuar', cssClass: 'btn-alerta-confirmar', handler: () => resolve(true) }
@@ -509,6 +509,8 @@ export class TutorTutoriasPage implements OnInit {
     });
   }
 
+  // FUNCIONES DEL WIZARD SE MANTIENEN IGUAL (Ocultas aquí por brevedad, pero incluidas en el código final si copias y pegas todo).
+  // [...] 
   async confirmarRenovacionTutor() {
     try {
       const tutorRef = doc(this.firestore, 'Tutores', this.tutorDocId);
@@ -672,9 +674,6 @@ export class TutorTutoriasPage implements OnInit {
     }
   }
 
-  // ==========================================
-  // 🌟 MÉTODOS PARA MENÚS DE CABECERA
-  // ==========================================
   async cargarPermisosPaneles(correo: string) {
     this.tienePanelTutor = false;
     this.tienePanelAdmin = false;
@@ -724,5 +723,4 @@ export class TutorTutoriasPage implements OnInit {
       this.router.navigate(['/login']);
     }
   }
-  
 }

@@ -290,3 +290,43 @@ ion-select-option {
     transform: translateY(0);
   }
 }
+/* 🌟 FORZAR MODO CLARO EN EL SELECTOR DE PAÍSES */
+::ng-deep .alerta-clara-gietaes {
+  --background: #ffffff !important;
+  --backdrop-opacity: 0.6;
+  
+  .alert-wrapper {
+    background: #ffffff !important;
+    border-radius: 12px;
+    border: 2px solid #EAB308; /* Borde dorado */
+  }
+
+  .alert-title {
+    color: #003366 !important;
+    font-weight: 900;
+  }
+
+  .alert-radio-label {
+    color: #475569 !important;
+    font-weight: bold;
+  }
+
+  /* Cambiar color al estar seleccionado */
+  [aria-checked="true"] .alert-radio-label {
+    color: #003366 !important;
+    font-weight: 900;
+  }
+
+  .alert-radio-icon {
+    border-color: #003366 !important;
+  }
+  
+  .alert-radio-inner {
+    background-color: #003366 !important;
+  }
+  
+  .alert-button-inner {
+    color: #EAB308 !important; /* Botones de OK/Cancelar en dorado */
+    font-weight: bold;
+  }
+}
