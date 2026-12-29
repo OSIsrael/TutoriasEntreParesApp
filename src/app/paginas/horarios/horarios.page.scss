@@ -276,3 +276,139 @@ ion-datetime {
   --border-radius: 10px; --background: #EAB308 !important; 
   --color: #003366 !important; width: 100%; letter-spacing: 1px;
 }
+/* ==============================================
+   🌟 MODAL Y TARJETAS DE EVALUACIÓN (BLINDADO)
+   ============================================== */
+.modal-evaluacion-wrapper {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-height: 85vh;
+  max-height: 85dvh;
+  background: #ffffff;
+  color: #0f172a;
+  color-scheme: light;
+  overflow: hidden;
+}
+
+.modal-evaluacion-header {
+  flex-shrink: 0;
+  background: #f8fafc;
+  padding: 20px 16px;
+  border-bottom: 2px solid #EAB308;
+  text-align: center;
+
+  h3 {
+    color: #003366;
+    font-size: 1.2rem;
+    font-weight: 900;
+    margin: 0;
+  }
+
+  p {
+    margin: 5px 0 0 0;
+    color: #475569;
+    font-size: 0.85rem;
+  }
+}
+
+.modal-evaluacion-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 16px 12px;
+  background: #ffffff;
+  text-align: left;
+}
+
+.modal-evaluacion-footer {
+  flex-shrink: 0;
+  padding: 14px 16px;
+  background: #f8fafc;
+  border-top: 1px solid #e2e8f0;
+}
+
+.tarjeta-pregunta {
+  background: #ffffff;
+  border-radius: 12px;
+  padding: 14px 10px;
+  margin-bottom: 14px;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.03);
+
+  &:last-child {
+    margin-bottom: 0;
+  }
+}
+
+.texto-pregunta {
+  color: #003366;
+  font-size: 0.9rem;
+  font-weight: 700;
+  margin: 0 0 14px 0;
+  text-align: center;
+  line-height: 1.35;
+}
+
+.escala-numerica {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px;
+  padding: 0 2px;
+  margin-bottom: 8px;
+}
+
+.opcion-numero {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: #f1f5f9;
+  color: #334155;
+  font-size: 1.05rem;
+  font-weight: 800;
+  border: 2px solid #cbd5e1;
+  cursor: pointer;
+  transition: all 0.2s ease;
+
+  &.activo {
+    background: #003366;
+    color: #ffffff;
+    border-color: #EAB308;
+    transform: scale(1.1);
+    box-shadow: 0 4px 10px rgba(0, 51, 102, 0.25);
+  }
+
+  &:active {
+    transform: scale(0.95);
+  }
+}
+
+.leyenda-escala {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 4px;
+  font-size: 0.7rem;
+  color: #64748b;
+  font-weight: 600;
+}
+
+.btn-enviar-calificacion {
+  --background: #EAB308;
+  --background-hover: #d97706;
+  --color: #003366;
+  --border-radius: 10px;
+  font-weight: 900;
+  height: 50px;
+  margin: 0;
+
+  &[disabled] {
+    opacity: 0.55;
+  }
+}

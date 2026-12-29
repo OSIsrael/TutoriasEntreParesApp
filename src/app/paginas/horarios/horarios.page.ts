@@ -84,7 +84,7 @@ export class HorariosPage implements OnInit {
   equipoCoordinacion: any[] = [];
   mostrarGuia: boolean = false;
   
-  mostrarModalEvaluacion: boolean = false;
+  mostrarModalEvaluacion: boolean = false;  
   reservaAEvaluar: any = null;
   enviandoEvaluacion: boolean = false;
   preguntasEvaluacion = [
@@ -210,6 +210,7 @@ async ionViewWillEnter() {
       if (estudianteDB && estudianteDB['rol']) tutor['rol'] = String(estudianteDB['rol']).toUpperCase();
       else tutor['rol'] = 'TUTOR'; 
     });
+    const nombreEst = (this.nombreUsuario || localStorage.getItem('nombre') || '').trim();
 
     const coordinadoresDinamicos = todosLosEstudiantes
       .filter(e => {
@@ -218,17 +219,33 @@ async ionViewWillEnter() {
         const cumpleSede = (this.rolUsuario === 'ADMIN') || (sedeCoord === this.sedeUsuario);
         return (rolUsuarioDB === 'COORDINADOR' || rolUsuarioDB === 'ADMIN') && cumpleSede;
       })
-      .map(c => ({
-        nombre: c['nombre_completo'] || c['nombre'] || 'Sin Nombre',
-        correo: c['correo'] || '',
-        rol: String(c['rol']).toUpperCase() === 'ADMIN' ? 'ADMINISTRADOR' : 'LÍDER GIETAES'
-      }));
+      .map(c => {
+        const nombreCoord = c['nombre_completo'] || c['nombre'] || 'Sin Nombre';
+        const codigoPais = c['codigo_pais'] || '+593';
+        const celular = c['celular'] || '';
+        return {
+          nombre: nombreCoord,
+          correo: c['correo'] || '',
+          rol: String(c['rol']).toUpperCase() === 'ADMIN' ? 'ADMINISTRADOR' : 'LÍDER GIETAES',
+          codigo_pais: codigoPais,
+          celular: celular,
+          telefonoVisible: this.formatearTelefonoVisible(codigoPais, celular),
+          linkWhatsApp: this.generarLinkWhatsAppCoord(codigoPais, celular, nombreCoord, nombreEst, false)
+        };
+      });
 
     this.equipoCoordinacion = [
-      { nombre: 'Proyecto GIETAES', correo: 'gietaes@ups.edu.ec', rol: 'Contacto Oficial' },
+      {
+        nombre: 'Tutorias Entre Pares Cuenca',
+        correo: 'gietaes@ups.edu.ec',
+        rol: 'Contacto Oficial',
+        codigo_pais: '+593',
+        celular: '0959573679',
+        telefonoVisible: '+593 95 957 3679',
+        linkWhatsApp: this.generarLinkWhatsAppCoord('+593', '0959573679', 'GIETAES', nombreEst, true)
+      },
       ...coordinadoresDinamicos
     ];
-
     let tutoresProcesados: any[] = [];
     let materiasPermitidas: string[] = [];
 
@@ -596,6 +613,44 @@ async confirmarReserva() {
     let limpio = numero.replace(/\D/g, '');
     if (limpio.startsWith('09')) limpio = '9' + limpio.substring(2);
     return limpio;
+  }
+  formatearTelefonoVisible(codigoPais: string, celular: string): string {
+    let celLimpio = String(celular || '').replace(/\D/g, '');
+    if (!celLimpio) return '';
+
+    let codLimpio = String(codigoPais || '+593').trim();
+    if (!codLimpio.startsWith('+')) {
+      codLimpio = `+${codLimpio.replace(/\D/g, '') || '593'}`;
+    }
+
+    if (celLimpio.startsWith('0')) {
+      celLimpio = celLimpio.substring(1);
+    }
+    return `${codLimpio} ${celLimpio}`;
+  }
+
+  generarLinkWhatsAppCoord(
+    codigoPais: string,
+    celular: string,
+    nombreDestino: string,
+    nombreEstudiante: string,
+    esOficial: boolean
+  ): string {
+    let celLimpio = String(celular || '').replace(/\D/g, '');
+    if (!celLimpio) return '';
+
+    const codLimpio = String(codigoPais || '+593').replace(/\D/g, '') || '593';
+    if (celLimpio.startsWith('0')) {
+      celLimpio = celLimpio.substring(1);
+    }
+
+    const numeroFinal = `${codLimpio}${celLimpio}`;
+    const presentacion = nombreEstudiante ? ` Soy ${nombreEstudiante}.` : '';
+    const mensaje = esOficial
+      ? `Hola, equipo de Coordinación GIETAES.${presentacion} Me comunico desde la plataforma de Tutorías entre Pares porque tengo una consulta.`
+      : `Hola ${nombreDestino}.${presentacion} Te escribo desde la plataforma de Tutorías entre Pares GIETAES porque tengo una consulta.`;
+
+    return `https://wa.me/${numeroFinal}?text=${encodeURIComponent(mensaje)}`;
   }
 
   async verificarEvaluacionesPendientes() {

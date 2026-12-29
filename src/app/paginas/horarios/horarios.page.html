@@ -90,9 +90,16 @@
             <h4 style="margin: 0; color: #003366; font-size: 0.95rem; font-weight: bold;">{{ coord.nombre }}</h4>
             <span style="font-size: 0.75rem; color: #718096; font-weight: 600; text-transform: uppercase;">{{ coord.rol }}</span>
           </div>
-          <a [href]="'mailto:' + coord.correo + '?subject=Consulta%20Tutorias%20GIETAES'" style="margin-top: 10px; font-size: 0.85rem; color: #1d4ed8; text-decoration: none; display: inline-flex; align-items: center; gap: 5px; font-weight: 500;">
-            <ion-icon name="mail-outline"></ion-icon> {{ coord.correo }}
-          </a>
+
+          <div style="display: flex; flex-direction: column; gap: 6px; margin-top: 10px;">
+            <a [href]="'mailto:' + coord.correo + '?subject=Consulta%20Tutorias%20GIETAES'" style="font-size: 0.85rem; color: #1d4ed8; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; font-weight: 500; word-break: break-all;">
+              <ion-icon name="mail-outline" style="flex-shrink: 0;"></ion-icon> {{ coord.correo }}
+            </a>
+
+            <a *ngIf="coord.linkWhatsApp" [href]="coord.linkWhatsApp" target="_blank" rel="noopener noreferrer" style="font-size: 0.85rem; color: #15803d; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; font-weight: 600;">
+              <ion-icon name="logo-whatsapp" style="color: #25D366; font-size: 1.05rem; flex-shrink: 0;"></ion-icon> {{ coord.telefonoVisible }}
+            </a>
+          </div>
         </div>
       </div>
     </div>
@@ -160,43 +167,6 @@
     </div>
   </div>
 
- 
-
-  <!-- 🌟 MODAL DE EVALUACIÓN OBLIGATORIA (INQUEBRANTABLE - BLOQUEADO PARA SIEMPRE HASTA RESPONDER) -->
-  <ion-modal [isOpen]="mostrarModalEvaluacion" [backdropDismiss]="false" [canDismiss]="false" class="modal-gietaes-centrado" style="--max-width: 400px; --max-height: 90%">
-    <ng-template>
-      <div style="display: flex; flex-direction: column; background: #ffffff; height: 100%;">
-        <div class="modal-header" style="background: #f8fafc; padding: 20px; border-bottom: 2px solid #eab308; text-align: center;">
-          <h3 style="color: #003366; font-size: 1.2rem; font-weight: 900; margin: 0;">CALIFICA TU TUTORÍA</h3>
-          <p style="margin: 5px 0 0 0; color: #475569; font-size: 0.85rem">Ayúdanos a mejorar evaluando la tutoría recibida.</p>
-        </div>
-
-        <div class="modal-body text-left" style="overflow-y: auto; padding: 20px; flex-grow: 1; background: #ffffff;">
-          <div class="tarjeta-pregunta" *ngFor="let pregunta of preguntasEvaluacion; let i = index">
-            <h4 class="texto-pregunta">{{ pregunta }}</h4>
-            <div class="escala-numerica">
-              <div class="opcion-numero" [class.activo]="respuestasEvaluacion[i] === 1" (click)="seleccionarCalificacion(i, 1)">1</div>
-              <div class="opcion-numero" [class.activo]="respuestasEvaluacion[i] === 2" (click)="seleccionarCalificacion(i, 2)">2</div>
-              <div class="opcion-numero" [class.activo]="respuestasEvaluacion[i] === 3" (click)="seleccionarCalificacion(i, 3)">3</div>
-              <div class="opcion-numero" [class.activo]="respuestasEvaluacion[i] === 4" (click)="seleccionarCalificacion(i, 4)">4</div>
-              <div class="opcion-numero" [class.activo]="respuestasEvaluacion[i] === 5" (click)="seleccionarCalificacion(i, 5)">5</div>
-            </div>
-            <div class="leyenda-escala">
-              <span>Totalmente en desacuerdo</span>
-              <span>Totalmente de acuerdo</span>
-            </div>
-          </div>
-        </div>
-
-        <div class="modal-footer" style="padding: 15px 20px; background: #f8fafc; border-top: 1px solid #e2e8f0;">
-          <ion-button expand="block" (click)="enviarEvaluacion()" [disabled]="!evaluacionValida || enviandoEvaluacion" class="btn-enviar-calificacion">
-            <ion-icon name="send-outline" slot="start"></ion-icon>
-            {{ enviandoEvaluacion ? 'Enviando...' : 'ENVIAR EVALUACIÓN' }}
-          </ion-button>
-        </div>
-      </div>
-    </ng-template>
-  </ion-modal>
 
 
   
@@ -598,6 +568,41 @@
             <ion-icon name="close-outline"></ion-icon> Cancelar
           </button>
         </div>
+      </div>
+    </div>
+  </ng-template>
+</ion-modal>
+<!-- 🌟 MODAL DE EVALUACIÓN OBLIGATORIA (BLINDADO CONTRA MODO OSCURO Y SCROLL) -->
+<ion-modal [isOpen]="mostrarModalEvaluacion" [backdropDismiss]="false" [canDismiss]="false" class="modal-gietaes-centrado" style="--max-width: 400px; --max-height: 90%">
+  <ng-template>
+    <div class="modal-evaluacion-wrapper">
+      <div class="modal-evaluacion-header">
+        <h3>CALIFICA TU TUTORÍA</h3>
+        <p>Ayúdanos a mejorar evaluando la tutoría recibida.</p>
+      </div>
+
+      <div class="modal-evaluacion-body">
+        <div class="tarjeta-pregunta" *ngFor="let pregunta of preguntasEvaluacion; let i = index">
+          <h4 class="texto-pregunta">{{ pregunta }}</h4>
+          <div class="escala-numerica">
+            <div class="opcion-numero" [class.activo]="respuestasEvaluacion[i] === 1" (click)="seleccionarCalificacion(i, 1)">1</div>
+            <div class="opcion-numero" [class.activo]="respuestasEvaluacion[i] === 2" (click)="seleccionarCalificacion(i, 2)">2</div>
+            <div class="opcion-numero" [class.activo]="respuestasEvaluacion[i] === 3" (click)="seleccionarCalificacion(i, 3)">3</div>
+            <div class="opcion-numero" [class.activo]="respuestasEvaluacion[i] === 4" (click)="seleccionarCalificacion(i, 4)">4</div>
+            <div class="opcion-numero" [class.activo]="respuestasEvaluacion[i] === 5" (click)="seleccionarCalificacion(i, 5)">5</div>
+          </div>
+          <div class="leyenda-escala">
+            <span>Totalmente en desacuerdo</span>
+            <span>Totalmente de acuerdo</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-evaluacion-footer">
+        <ion-button expand="block" (click)="enviarEvaluacion()" [disabled]="!evaluacionValida || enviandoEvaluacion" class="btn-enviar-calificacion">
+          <ion-icon name="send-outline" slot="start"></ion-icon>
+          {{ enviandoEvaluacion ? 'Enviando...' : 'ENVIAR EVALUACIÓN' }}
+        </ion-button>
       </div>
     </div>
   </ng-template>
